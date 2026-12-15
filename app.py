@@ -546,12 +546,49 @@ def sitemap_index():
         xml.append(f"    <loc>{escape(url)}</loc>")
         xml.append("  </sitemap>")
 
+    portal_url = url_for(
+        "sitemap_portal",
+        _external=True,
+        _scheme="https"
+    )
+
+    xml.append("  <sitemap>")
+    xml.append(f"    <loc>{escape(portal_url)}</loc>")
+    xml.append("  </sitemap>")
+
     xml.append("</sitemapindex>")
 
     return Response(
         "\n".join(xml),
         mimetype="application/xml"
     )
+
+@app.get("/sitemap-portal.xml")
+def sitemap_portal():
+    endpoints = ["home", "isci_vzorec", "krizanka"]
+
+    xml = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    ]
+
+    for endpoint in endpoints:
+        url = url_for(
+            endpoint,
+            _external=True,
+            _scheme="https"
+        )
+        xml.append("  <url>")
+        xml.append(f"    <loc>{escape(url)}</loc>")
+        xml.append("  </url>")
+
+    xml.append("</urlset>")
+
+    return Response(
+        "\n".join(xml),
+        mimetype="application/xml"
+    )
+
 
 @app.get("/robots.txt")
 def robots_txt():
