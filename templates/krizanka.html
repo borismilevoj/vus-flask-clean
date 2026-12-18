@@ -580,18 +580,122 @@ function flipDir(){               // <-- pomembno: IME flipDir(), ne window.flip
 var toggleBtn = document.getElementById('toggleDir');
 
 if (toggleBtn) {
+  toggleBtn.style.touchAction = 'none';
+  toggleBtn.style.userSelect = 'none';
+  toggleBtn.style.cursor = 'grab';
+  toggleBtn.title = 'Dotakni se za spremembo smeri ali povleci';
+
+  var dragDir = null;
+  var dirPos = null;
+
+  function placeDirButton() {
+    var vv = window.visualViewport;
+    var left = vv ? vv.offsetLeft : 0;
+    var top = vv ? vv.offsetTop : 0;
+    var width = vv ? vv.width : window.innerWidth;
+    var height = vv ? vv.height : window.innerHeight;
+    var w = toggleBtn.offsetWidth;
+    var h = toggleBtn.offsetHeight;
+
+    var x = dirPos ? dirPos.x : left + 14;
+    var y = dirPos ? dirPos.y : top + height - h - 14;
+
+    x = Math.max(left + 8,
+        Math.min(x, left + width - w - 8));
+    y = Math.max(top + 8,
+        Math.min(y, top + height - h - 8));
+
+    toggleBtn.style.left = x + 'px';
+    toggleBtn.style.top = y + 'px';
+    toggleBtn.style.bottom = 'auto';
+    toggleBtn.style.right = 'auto';
+  }
+
   toggleBtn.addEventListener('pointerdown', function(e) {
+    if (!e.isPrimary || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
 
-    flipDir();
-    focusWordHere();
+    var r = toggleBtn.getBoundingClientRect();
+
+    dragDir = {
+      id: e.pointerId,
+      x: e.clientX,
+      y: e.clientY,
+      left: r.left,
+      top: r.top,
+      moved: false
+    };
+
+    toggleBtn.setPointerCapture(e.pointerId);
+    toggleBtn.style.cursor = 'grabbing';
   });
+
+  toggleBtn.addEventListener('pointermove', function(e) {
+    if (!dragDir || dragDir.id !== e.pointerId) return;
+
+    var dx = e.clientX - dragDir.x;
+    var dy = e.clientY - dragDir.y;
+
+    if (Math.hypot(dx, dy) > 6) {
+      dragDir.moved = true;
+    }
+
+    if (!dragDir.moved) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    dirPos = {
+      x: dragDir.left + dx,
+      y: dragDir.top + dy
+    };
+
+    placeDirButton();
+  });
+
+  toggleBtn.addEventListener('pointerup', function(e) {
+    if (!dragDir || dragDir.id !== e.pointerId) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    var moved = dragDir.moved;
+    dragDir = null;
+    toggleBtn.style.cursor = 'grab';
+
+    if (!moved) {
+      flipDir();
+      focusWordHere();
+    }
+  });
+
+  function cancelDirDrag() {
+    dragDir = null;
+    toggleBtn.style.cursor = 'grab';
+  }
+
+  toggleBtn.addEventListener('pointercancel', cancelDirDrag);
+  toggleBtn.addEventListener('lostpointercapture', cancelDirDrag);
 
   toggleBtn.addEventListener('click', function(e) {
     e.preventDefault();
     e.stopPropagation();
+
+    if (e.detail === 0) {
+      flipDir();
+      focusWordHere();
+    }
   });
+
+  window.addEventListener('resize', placeDirButton);
+
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', placeDirButton);
+    window.visualViewport.addEventListener('scroll', placeDirButton);
+  }
+
+  placeDirButton();
 }
 
 // začetni prikaz
