@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Navodila za reševanje | VUSkandi{% endblock %}
+
+{% block meta_description %}
+<meta name="description" content="Navodila za reševanje skandinavskih križank VUSkandi s podrobnimi razlagami gesel, slikami in iskanjem po vzorcu.">
+{% endblock %}
+
+{% block styles %}
+<style>
+  .vus-navodila {
+    max-width: 850px;
+    margin: 0 auto;
+    font-size: 1.1rem;
+    line-height: 1.7;
+  }
+  .vus-navodila h1 {
+    color: #00796b;
+    font-weight: bold;
+  }
+  .vus-navodila h2 {
+    font-size: 1.3rem;
+    color: #00796b;
+    margin-bottom: 12px;
+  }
+  .vus-navodila section {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 16px;
+  }
+  .vus-navodila p:last-child {
+    margin-bottom: 0;
+  }
+  .vus-primer {
+    display: inline-block;
+    border: 1px solid #777;
+    padding: 4px 12px;
+    font-size: 1.4rem;
+    color: #000;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="vus-navodila">
+
+  <header class="mb-4">
+    <h1>VUSkandi</h1>
+    <h2>Navodila za reševanje skandinavskih križank</h2>
+    <p>
+      Dobrodošli v svetu skandinavskih križank!
+      Vsak dan vas čaka nova križanka, obogatena
+      s podrobnimi razlagami gesel in slikami.
+    </p>
+  </header>
+
+  <section>
+    <h2>1. Izberite geslo</h2>
+    <p>
+      Opisi gesel so zapisani neposredno v mreži.
+      Puščice označujejo smer vpisa rešitev.
+      Izberite opis gesla, ki ga želite rešiti.
+    </p>
+  </section>
+
+  <section>
+    <h2>2. Vpišite rešitev</h2>
+    <p>
+      S tipkovnico vpišite črke iskanega gesla
+      v ustrezna polja križanke.
+      Pri večbesednih geslih črtkana ločila
+      označujejo meje med posameznimi besedami.
+      Presledkov ni treba vpisovati.
+    </p>
+  </section>
+
+  <section>
+    <h2>3. Preverjajte pravilnost črk</h2>
+    <p>
+      <span class="vus-primer" style="background:#d4edda">A</span>
+      Zelena podlaga označuje pravilno črko.
+    </p>
+    <p>
+      <span class="vus-primer" style="background:#f8d7da">B</span>
+      Rdeča podlaga označuje napačno črko.
+    </p>
+    <p>Napačno črko lahko popravite.</p>
+  </section>
+
+  <section>
+    <h2>4. Podrobna razlaga</h2>
+    <p>
+      <span class="badge" style="background:#2563eb">
+        PODROBNA RAZLAGA
+      </span>
+    </p>
+    <p>
+      Izberite opis gesla in kliknite modri gumb.
+      V novem zavihku se odpre podrobnejša razlaga.
+      Pri številnih geslih so na voljo tudi slike
+      in dodatne informacije.
+    </p>
+  </section>
+
+  <section>
+    <h2>5. Iskanje po vzorcu</h2>
+    <p>
+      <span class="badge" style="background:#15803d">
+        IŠČI PO VZORCU
+      </span>
+    </p>
+    <p>
+      Izberite opis gesla in kliknite zeleni gumb.
+      Odpre se iskalnik Velikega ugankarskega slovarja VUS.
+      Število črk in že vpisane črke se prenesejo
+      samodejno. Tako lažje poiščete ustrezno rešitev.
+    </p>
+  </section>
+
+  <section>
+    <h2>6. Premikanje gumbov</h2>
+    <p>
+      Plavajoča gumba za pomoč lahko premaknete
+      na poljubno mesto na zaslonu.
+      Primite zgornji del z napisom
+      PREMIK GUMBOV in ga povlecite.
+      Brskalnik si izbrani položaj zapomni.
+    </p>
+  </section>
+
+  <section>
+    <h2>7. Nadaljujte reševanje</h2>
+    <p>
+      Podrobne razlage in iskalnik se odpirajo
+      v novih zavihkih. Po uporabi pomoči se vrnite
+      v prvotni zavihek s križanko in nadaljujte reševanje.
+    </p>
+  </section>
+
+  <div class="text-center my-4">
+    <h2>Prijetno reševanje in veliko novih spoznanj!</h2>
+    <p>Vaš VUSkandi</p>
+    <a href="{{ url_for('vuskandi') }}"
+       class="btn"
+       style="background:#00897b; color:#fff;">
+      Odpri VUSkandi
+    </a>
+  </div>
+
+</div>
+{% endblock %}

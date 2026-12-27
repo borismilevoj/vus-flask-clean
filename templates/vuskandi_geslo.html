@@ -1,0 +1,174 @@
+
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VUSKANDI – Podrobna razlaga</title>
+
+    <style>
+        body {
+            font-family: Georgia, "Times New Roman", serif;
+            background: #f0f4f8;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .kartica {
+            max-width: 800px;
+            margin: auto;
+            padding: 30px;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px #0002;
+        }
+
+        h1 {
+            color: #1565c0;
+            text-align: center;
+        }
+
+        .resitev {
+            font-size: 32px;
+            font-weight: bold;
+            letter-spacing: 5px;
+            text-align: center;
+            margin: 20px 0;
+            overflow-wrap: anywhere;
+        }
+
+        .gumb {
+            display: block;
+            margin: 15px auto;
+            padding: 12px 25px;
+            background: #1565c0;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 17px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .razlaga {
+            font-size: 23px;
+            font-weight: bold;
+            line-height: 1.6;
+            color: #222;
+        }
+
+        .slika {
+            display: block;
+            max-width: 100%;
+            max-height: 500px;
+            object-fit: contain;
+            margin: 25px auto;
+            border-radius: 10px;
+        }
+
+        .viri {
+            margin-top: 25px;
+            line-height: 2;
+        }
+
+        .viri a {
+            color: #1565c0;
+            font-weight: bold;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="kartica">
+
+    <h1>VUSKANDI</h1>
+
+    <div class="resitev" id="skrito">
+        {{ "● " * (geslo|length) }}
+    </div>
+
+    <div class="resitev" id="odkrito" hidden>
+        {{ geslo }}
+    </div>
+
+    <button class="gumb" id="gumb"
+            onclick="preklopiResitev()">
+        ODKRIJ REŠITEV
+    </button>
+
+    <hr>
+
+    {% if namig %}
+        <h2>NAMIG V KRI&#381;ANKI</h2>
+        <p>{{ namig }}</p>
+        <hr>
+    {% endif %}
+
+    <h2>PODROBNA RAZLAGA</h2>
+
+    {% if razlaga_manjka %}
+        <p style="color:#b45309;">
+            Podrobna razlaga za to geslo
+            &scaron;e ni pripravljena.
+        </p>
+    {% else %}
+        {% for opis in opisi %}
+            <p class="razlaga">{{ opis }}</p>
+        {% endfor %}
+    {% endif %}
+
+    {% if slika %}
+        <img class="slika"
+             src="{{ slika }}"
+             alt="Ilustracija namiga">
+    {% endif %}
+
+    <div class="viri" id="viri" hidden>
+        <hr>
+
+        <h2>DODATNE INFORMACIJE</h2>
+
+        <a href="https://sl.wikipedia.org/w/index.php?search={{ geslo|urlencode }}"
+           target="_blank" rel="noopener noreferrer">
+            Wikipedija
+        </a>
+
+        <br>
+
+        <a href="https://www.britannica.com/search?query={{ geslo|urlencode }}"
+           target="_blank" rel="noopener noreferrer">
+            Britannica
+        </a>
+    </div>
+
+</div>
+
+<script>
+    function preklopiResitev() {
+        const skrito = document.getElementById("skrito");
+        const odkrito = document.getElementById("odkrito");
+        const gumb = document.getElementById("gumb");
+        const viri = document.getElementById("viri");
+
+        const prikazi = odkrito.hidden;
+
+        odkrito.hidden = !prikazi;
+        skrito.hidden = prikazi;
+        viri.hidden = !prikazi;
+
+        gumb.textContent = prikazi
+            ? "SKRIJ REŠITEV"
+            : "ODKRIJ REŠITEV";
+    }
+</script>
+
+    <div style="text-align:center; margin:25px 0;">
+        <button type="button" class="gumb"
+                style="background:#2563eb; color:white;"
+                onclick="window.close()">
+            &#8592; NAZAJ NA KRIŽANKO
+        </button>
+    </div>
+</body>
+</html>

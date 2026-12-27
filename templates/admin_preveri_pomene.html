@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VUSkandi - Preveri pomene</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            margin: 0;
+            padding: 25px;
+        }
+
+        main {
+            max-width: 1000px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #17365d;
+        }
+
+        .kartica {
+            background: white;
+            padding: 20px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            border: 1px solid #ddd;
+        }
+
+        .zeleno {
+            color: #15803d;
+            font-weight: bold;
+        }
+
+        .oranzno {
+            color: #b45309;
+            font-weight: bold;
+        }
+
+        .rdece {
+            color: #b91c1c;
+            font-weight: bold;
+        }
+
+        button, .gumb {
+            background: #17365d;
+            color: white;
+            padding: 10px 18px;
+            border: none;
+            border-radius: 6px;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        input[type="date"] {
+            padding: 9px;
+            font-size: 16px;
+        }
+
+        .opis {
+            background: #f8fafc;
+            padding: 12px;
+            margin: 8px 0;
+            border-radius: 5px;
+        }
+
+        summary {
+            cursor: pointer;
+            padding: 12px;
+        }
+    </style>
+</head>
+
+<body>
+<main>
+
+    <a href="/admin" class="gumb">NAZAJ V ADMIN</a>
+
+    <h1>PREVERI POMENE KRIŽANKE</h1>
+
+    <div class="kartica">
+    <form method="get">
+
+        <strong>Vrsta križanke:</strong>
+
+        <p>
+            <label>
+                <input type="radio"
+                       name="vrsta"
+                       value="klasicna"
+                       {% if vrsta =="klasicna" %}checked{% endif %}>
+                KLASIČNA KRIŽANKA
+            </label>
+        </p>
+
+        <p>
+            <label>
+                <input type="radio"
+                       name="vrsta"
+                       value="skandinavska"
+                       {% if vrsta =="skandinavska" %}checked{% endif %}>
+                SKANDINAVSKA KRIŽANKA – VUSKANDI
+            </label>
+        </p>
+
+        <label for="datum">Datum križanke:</label>
+
+        <input type="date"
+               id="datum"
+               name="datum"
+               value="{{ datum if datum != 'test' else '' }}"
+               required>
+
+        <button type="submit">PREVERI</button>
+
+    </form>
+
+    <hr>
+
+    <a href="/admin/preveri-pomene?vrsta=skandinavska&amp;datum=test"
+       class="gumb"
+       style="display: inline-block; background: #15803d;">
+        TESTNA KRIŽANKA VUSKANDI
+    </a>
+
+    {% if datum == "test" %}
+        <p class="zeleno">
+            Prikazana je testna skandinavska križanka.
+        </p>
+    {% endif %}
+
+</div>
+
+    {% if napaka %}
+        <div class="kartica rdece">
+            {{ napaka }}
+        </div>
+    {% else %}
+
+        {% set samodejno = rezultati |
+            selectattr("status", "equalto", "SAMODEJNO") | list %}
+
+        {% set preveri = rezultati |
+            selectattr("status", "equalto", "PREVERI") | list %}
+
+        {% set manjka = rezultati |
+            selectattr("status", "equalto", "MANJKA") | list %}
+                {% set potrjeno = rezultati |
+            selectattr("status", "equalto", "POTRJENO") | list %}
+        <div class="kartica">
+            <strong>SKUPAJ: {{ rezultati | length }}</strong>
+
+            &nbsp; | &nbsp;
+
+            <span class="zeleno">
+                SAMODEJNO: {{ samodejno | length }}
+            </span>
+
+            &nbsp; | &nbsp;
+
+            <span class="oranzno">
+                PREVERI: {{ preveri | length }}
+            </span>
+
+            &nbsp; | &nbsp;
+
+                        <span class="rdece">
+                MANJKA: {{ manjka | length }}
+            </span>
+
+            &nbsp; | &nbsp;
+
+            <span class="zeleno">
+                POTRJENO: {{ potrjeno | length }}
+            </span>
+        </div>
+
+        {% for x in rezultati %}
+                        {% if x.status in ["PREVERI", "MANJKA"] %}
+
+                <div class="kartica">
+
+                    <h2>{{ x.geslo }}</h2>
+
+                    <p class="oranzno">{{ x.status }}</p>
+
+                    <strong>Namig v križanki:</strong>
+
+                    <div class="opis">
+                        {{ x.opis }}
+                    </div>
+
+                    <strong>Opisi v slovarju VUS:</strong>
+
+                                        {% if x.opisi %}
+
+                        <form method="post"
+                              action="/admin/potrdi-pomen">
+                        <input type="hidden"
+                        name="vrsta" value="{{ vrsta }}">
+                            <input type="hidden" name="datum"
+                                   value="{{ datum }}">
+
+                            <input type="hidden" name="word_id"
+                                   value="{{ x.word_id }}">
+
+                            <input type="hidden" name="geslo"
+                                   value="{{ x.geslo }}">
+
+                            <input type="hidden" name="namig"
+                                   value="{{ x.opis }}">
+
+                            {% for opis in x.opisi %}
+                                <div class="opis">
+                                    <label>
+                                        <input type="radio"
+                                               name="opis"
+                                               value="{{ opis }}"
+                                               required
+                                               {% if x.opisi | length == 1 %}
+                                                   checked
+                                               {% endif %}>
+                                        {{ opis }}
+                                    </label>
+                                </div>
+                            {% endfor %}
+
+                            <button type="submit"
+                                    style="background: #15803d;">
+                                POTRDI POMEN
+                            </button>
+
+                        </form>
+
+                    {% else %}
+
+                        <p class="rdece">
+                            V slovarju ni ustreznega gesla.
+                        </p>
+
+                    {% endif %}
+
+                    <form method="post"
+                          action="/admin/dodaj-nov-pomen"
+                          style="margin-top:15px;">
+
+                        <input type="hidden" name="vrsta"
+                               value="{{ vrsta }}">
+                        <input type="hidden" name="datum"
+                               value="{{ datum }}">
+                        <input type="hidden" name="word_id"
+                               value="{{ x.word_id }}">
+                        <input type="hidden" name="geslo"
+                               value="{{ x.geslo }}">
+                        <input type="hidden" name="namig"
+                               value="{{ x.opis }}">
+
+                        <strong>Novi pomen:</strong>
+
+                        <textarea name="novi_opis"
+                                  rows="3"
+                                  required
+                                  style="width:100%; box-sizing:border-box; margin:8px 0;">{{ x.opis }}</textarea>
+
+                        <button type="submit"
+                                style="background:#1565c0;">
+                            DODAJ NOV POMEN
+                        </button>
+
+                    </form>
+
+                    {% include "_spremeni_opis.html" %}
+
+
+                </div>
+
+            {% endif %}
+        {% endfor %}
+
+                {% if vrsta in ["klasicna", "skandinavska"] %}
+
+            {% set veljavni = samodejno + potrjeno %}
+
+            {% set slike_obstajajo = veljavni |
+                selectattr("slika") | list %}
+
+            {% set slike_manjkajo = veljavni |
+                rejectattr("slika") | list %}
+
+            <div class="kartica">
+
+                <h2>PREVERJANJE SLIK</h2>
+
+                <span class="zeleno">
+                    SLIKE OBSTAJAJO:
+                    {{ slike_obstajajo | length }}
+                </span>
+
+                &nbsp; | &nbsp;
+
+                <span class="rdece">
+                    MANJKAJOČE SLIKE:
+                    {{ slike_manjkajo | length }}
+                </span>
+
+                &nbsp; | &nbsp;
+
+                <span class="oranzno">
+                    ČAKA NA POTRDITEV POMENA:
+                    {{ (preveri + manjka) | length }}
+                </span>
+
+            </div>
+
+            {% for x in slike_manjkajo %}
+
+                <div class="kartica">
+
+                    <h2>{{ x.geslo }}</h2>
+
+                    <div class="opis">
+                        {{ x.izbrani }}
+                    </div>
+
+                    <p class="rdece">
+                        Ustrezna slika manjka.
+                    </p>
+
+                    <form class="nalozi-vuskandi-sliko"
+                          enctype="multipart/form-data">
+
+                        <input type="hidden"
+                               name="geslo"
+                               value="{{ x.geslo }}">
+
+                        <input type="hidden"
+                               name="opis"
+                               value="{{ x.opis if vrsta == 'klasicna' else x.izbrani }}">
+
+                        <input type="file"
+                               name="file"
+                               accept=".jpg,.jpeg,.png,.webp"
+                               required>
+
+                        <button type="submit"
+                                style="background: #15803d;">
+                            DODAJ SLIKO
+                        </button>
+
+                    </form>
+
+                    {% include "_spremeni_opis.html" %}
+                </div>
+
+            {% endfor %}
+
+            <div class="kartica">
+
+                <details>
+
+                    <summary class="zeleno">
+                        PRIKAŽI OBSTOJEČE SLIKE
+                        ({{ slike_obstajajo | length }})
+                    </summary>
+
+                    {% for x in slike_obstajajo %}
+
+                        <div class="opis">
+
+                            <h3>{{ x.geslo }}</h3>
+
+                            <p>{{ x.izbrani }}</p>
+
+                            <img src="{{ x.slika }}"
+                                 alt="{{ x.geslo }}"
+                                 loading="lazy"
+                                 style="max-width: 220px;
+                                        max-height: 180px;
+                                        object-fit: contain;
+                                        border-radius: 6px;">
+
+                            <p class="zeleno">
+                                SLIKA OBSTAJA
+                            </p>
+
+                            <form class="nalozi-vuskandi-sliko"
+                                  enctype="multipart/form-data">
+
+                                <input type="hidden"
+                                       name="geslo"
+                                       value="{{ x.geslo }}">
+
+                                <input type="hidden"
+                                       name="opis"
+                                       value="{{ x.opis if vrsta == 'klasicna' else x.izbrani }}">
+
+                                <input type="file"
+                                       name="file"
+                                       accept=".jpg,.jpeg,.png,.webp"
+                                       required>
+
+                                <button type="submit"
+                                        style="background: #2563eb;">
+                                    ZAMENJAJ SLIKO
+                                </button>
+
+                            </form>
+
+                            <button type="button"
+                                    class="odstrani-vuskandi-sliko"
+                                    data-geslo="{{ x.geslo }}"
+                                    data-opis="{{ x.opis if vrsta == 'klasicna' else x.izbrani }}"
+                                    style="background: #dc2626;
+                                           margin-top: 8px;">
+                                ODSTRANI SLIKO
+                            </button>
+
+                    {% include "_spremeni_opis.html" %}
+                        </div>
+
+                    {% endfor %}
+
+                </details>
+
+            </div>
+
+        {% endif %}
+
+                {% if not preveri and not manjka %}
+            <div class="kartica zeleno">
+                                Vsi pomeni so prepoznani ali potrjeni!
+            </div>
+        {% endif %}
+
+        <div class="kartica">
+            <details>
+                <summary class="zeleno">
+                    Prikaži samodejno prepoznane pomene
+                    ({{ samodejno | length }})
+                </summary>
+
+                {% for x in samodejno %}
+                    <div class="opis">
+                        <strong>{{ x.geslo }}</strong>
+                        — {{ x.izbrani }}
+                    {% include "_spremeni_opis.html" %}
+                    </div>
+                {% endfor %}
+            </details>
+        </div>
+        {% if potrjeno %}
+            <div class="kartica">
+                <details>
+                    <summary class="zeleno">
+                        Prikaži ročno potrjene pomene
+                        ({{ potrjeno | length }})
+                    </summary>
+
+                    {% for x in potrjeno %}
+                        <div class="opis">
+                            <strong>{{ x.geslo }}</strong>
+
+                            <p>Namig: {{ x.opis }}</p>
+
+                            <p class="zeleno">
+                                Potrjeni pomen: {{ x.izbrani }}
+                            </p>
+                    {% include "_spremeni_opis.html" %}
+                        </div>
+                    {% endfor %}
+                </details>
+            </div>
+        {% endif %}
+    {% endif %}
+</main>
+
+<script>
+    document.querySelectorAll(".nalozi-vuskandi-sliko")
+        .forEach(form => {
+
+            form.addEventListener("submit", async event => {
+
+                event.preventDefault();
+
+                const button = form.querySelector("button");
+                const prvotniNapis = button.textContent.trim(); button.disabled = true;
+                button.textContent = "NALAGAM SLIKO ...";
+
+                try {
+                    const response = await fetch(
+                        "/api/nalozi_in_povezi_sliko",
+                        {
+                            method: "POST",
+                            body: new FormData(form)
+                        }
+                    );
+
+                    const contentType =
+                        response.headers.get("content-type") || "";
+
+                    if (!contentType.includes("application/json")) {
+                        throw new Error(
+                            "Preveri prijavo v administracijo."
+                        );
+                    }
+
+                    const data = await response.json();
+
+                    if (!response.ok || !data.ok) {
+                        throw new Error(
+                            data.error || "Nalaganje ni uspelo."
+                        );
+                    }
+
+                    alert(
+                        "Slika je uspešno naložena: " +
+                        data.filename
+                    );
+
+                    window.location.reload();
+
+                } catch (error) {
+
+                    alert(error.message);
+
+                    button.disabled = false;
+                    button.textContent = prvotniNapis;
+
+                }
+
+            });
+
+        });
+</script>
+
+<script>
+document.querySelectorAll(".odstrani-vuskandi-sliko")
+    .forEach(button => {
+
+        button.addEventListener("click", async () => {
+
+            const geslo = button.dataset.geslo;
+            const opis = button.dataset.opis;
+
+            if (!confirm(
+                "Ali res želiš odstraniti sliko za " + geslo + "?"
+            )) {
+                return;
+            }
+
+            button.disabled = true;
+
+            try {
+                const response = await fetch(
+                    "/api/odstrani_sliko_za_opis",
+                    {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ geslo, opis })
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok || !data.ok) {
+                    throw new Error(
+                        data.error || "Odstranitev ni uspela."
+                    );
+                }
+
+                window.location.reload();
+
+            } catch (error) {
+                alert(error.message);
+                button.disabled = false;
+            }
+        });
+    });
+</script>
+</body>
+</html>
+
+
+

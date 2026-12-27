@@ -822,6 +822,13 @@ updateToggleButton();
     if (!imgEl) return;
 
     var url = (meta && meta.slika) ? String(meta.slika).trim() : '';
+    if (url === '__ODSTRANJENA__') {
+      imgEl.removeAttribute('src');
+      imgEl.style.display = 'none';
+      imgEl.classList.add('hidden');
+      return;
+    }
+
     if (!url && opis) url = '/static/Images/' + makeSlug(opis, 30) + '.jpg';    if (url && !/^https?:\/\//i.test(url) && !url.startsWith('/')) url = '/' + url;
     if (!url) {
       imgEl.removeAttribute('src');

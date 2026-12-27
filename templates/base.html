@@ -23,6 +23,18 @@
   />
 
 
+  <style>
+  /* VUS - skupna pisava portala */
+  :root {
+    --bs-font-sans-serif: Georgia, "Times New Roman", serif;
+    --bs-body-font-family: Georgia, "Times New Roman", serif;
+  }
+
+  body, button, input, select, textarea {
+    font-family: Georgia, "Times New Roman", serif;
+  }
+</style>
+
   {% block styles %}{% endblock %}
 
   {% block head %}{% endblock %}
@@ -60,6 +72,13 @@
           <li class="nav-item">
             <a class="nav-link" href="{{ url_for('krizanka') }}">
               Današnja križanka
+            </a>
+          </li>
+
+          <!-- VUSkandi -->
+          <li class="nav-item">
+            <a class="nav-link" href="{{ url_for('vuskandi') }}">
+              VUSkandi
             </a>
           </li>
 

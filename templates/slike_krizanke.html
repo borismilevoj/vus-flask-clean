@@ -1,0 +1,489 @@
+{% extends "base.html" %}
+
+{% block title %}Slike za križanko{% endblock %}
+
+{% block content %}
+<div class="container my-4" style="max-width: 1200px">
+
+  <h1 class="mb-3">Slike za križanko</h1>
+
+  <p class="text-muted">
+    Vpiši datum križanke. Stran prebere njen XML, pokaže vsa gesla in ponudi
+    najdene slike iz novega in starega VUS-a. Pravo sliko izbereš z enim klikom.
+    Če je ni, jo lahko dodaš neposredno tukaj.
+  </p>
+
+  <div class="card mb-4">
+    <div class="card-body">
+
+      <label class="form-label" for="datum">Datum križanke</label>
+
+      <div class="input-group" style="max-width: 410px">
+        <input id="datum" class="form-control" type="date">
+
+        <button
+          class="btn btn-primary"
+          type="button"
+          onclick="naloziKrizanko()"
+        >
+          Prikaži gesla
+        </button>
+      </div>
+
+    </div>
+  </div>
+
+  <div id="status" class="mb-3" aria-live="polite"></div>
+  <div id="rezultati"></div>
+
+</div>
+
+<script>
+const esc = value =>
+  String(value || "").replace(
+    /[&<>'"]/g,
+    znak => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      "'": "&#39;",
+      '"': "&quot;"
+    }[znak])
+  );
+
+
+function danes() {
+  const d = new Date();
+
+  return [
+    d.getFullYear(),
+    String(d.getMonth() + 1).padStart(2, "0"),
+    String(d.getDate()).padStart(2, "0")
+  ].join("-");
+}
+
+
+function nastaviPovezano(card, geslo, opis) {
+  const stanje = card.querySelector(".stanje-slike");
+
+  stanje.innerHTML = `
+    <span class="badge bg-success">Slika je že povezana</span>
+
+    <button
+      class="btn btn-sm btn-outline-danger odstrani-povezavo"
+      type="button"
+    >
+      Odstrani povezavo
+    </button>
+  `;
+
+  stanje.querySelector(".odstrani-povezavo")
+    .addEventListener("click", () => {
+      odstraniPovezavo(geslo, opis, card);
+    });
+}
+
+
+function nastaviNepovezano(card) {
+  const stanje = card.querySelector(".stanje-slike");
+
+  stanje.innerHTML = `
+    <span class="badge bg-secondary">Izberi sliko</span>
+  `;
+}
+
+
+async function izberiSliko(geslo, opis, filename, source, card) {
+  const response = await fetch(
+    "/api/izberi_sliko_za_opis",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        geslo,
+        opis,
+        filename,
+        source
+      })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.ok) {
+    alert(data.error || "Povezovanje slike ni uspelo.");
+    return;
+  }
+
+  nastaviPovezano(card, geslo, opis);
+}
+
+
+async function odstraniPovezavo(geslo, opis, card) {
+  if (!confirm(`Odstranim trenutno povezavo slike za geslo ${geslo}?`)) {
+    return;
+  }
+
+  const response = await fetch(
+    "/api/odstrani_sliko_za_opis",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        geslo,
+        opis
+      })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.ok) {
+    alert(data.error || "Odstranjevanje povezave ni uspelo.");
+    return;
+  }
+
+  nastaviNepovezano(card);
+}
+
+
+async function naloziNovoSliko(geslo, opis, inputId, card) {
+  const input = document.getElementById(inputId);
+  const file = input.files[0];
+
+  if (!file) {
+    alert("Najprej izberi slikovno datoteko.");
+    return;
+  }
+
+  const form = new FormData();
+
+  form.append("file", file);
+  form.append("geslo", geslo);
+  form.append("opis", opis);
+
+  const response = await fetch(
+    "/api/nalozi_in_povezi_sliko",
+    {
+      method: "POST",
+      body: form
+    }
+  );
+
+  const contentType = response.headers.get("content-type") || "";
+
+  if (!contentType.includes("application/json")) {
+    alert(
+      "Pred nalaganjem slike se najprej prijavi v lokalni administraciji."
+    );
+    return;
+  }
+
+  const data = await response.json();
+
+  if (!response.ok || !data.ok) {
+    alert(data.error || "Nalaganje slike ni uspelo.");
+    return;
+  }
+
+  alert(`Slika je naložena in povezana kot ${data.filename}.`);
+
+  nastaviPovezano(card, geslo, opis);
+  input.value = "";
+}
+
+
+function prikaziKandidate(clue) {
+  const kandidati = clue.kandidati || [];
+
+  if (!kandidati.length) {
+    return `
+      <div class="text-muted small">
+        Ni najdene slike. Lahko jo dodaš spodaj.
+      </div>
+    `;
+  }
+
+  return kandidati.map(item => `
+    <div class="col-sm-6 col-md-4">
+
+      <div class="card h-100">
+        <div class="card-body">
+
+          <div class="small text-muted mb-2">
+            ${esc(item.source)}
+          </div>
+
+          <img
+            class="img-fluid rounded border mb-2"
+            style="max-height: 190px; width: 100%; object-fit: contain"
+            src="${encodeURI(item.preview_url)}"
+            alt="Predlog slike"
+          >
+
+          <div
+            class="small text-break mb-2"
+            title="${esc(item.filename)}"
+          >
+            ${esc(item.filename)}
+          </div>
+
+          <button
+            class="btn btn-sm btn-primary izberi-sliko"
+            type="button"
+            data-geslo="${esc(clue.geslo)}"
+            data-opis="${esc(clue.opis)}"
+            data-filename="${esc(item.filename)}"
+            data-source="${esc(item.source)}"
+          >
+            Izberi to sliko
+          </button>
+
+          <button
+            class="btn btn-sm btn-outline-danger ms-1 skrij-kandidata"
+            type="button"
+          >
+            Odstrani iz seznama
+          </button>
+
+        </div>
+      </div>
+
+    </div>
+  `).join("");
+}
+
+
+function prikaziRezultate(clues) {
+  const results = document.getElementById("rezultati");
+
+  if (!clues.length) {
+    results.innerHTML = `
+      <div class="alert alert-warning">
+        V XML-u ni bilo najdenih gesel.
+      </div>
+    `;
+    return;
+  }
+
+  results.innerHTML = clues.map((clue, index) => `
+    <div class="card mb-4 clue-card">
+      <div class="card-body">
+
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+
+          <h3 class="h4 mb-0">${esc(clue.geslo)}</h3>
+
+          <div class="stanje-slike">
+            ${
+              clue.povezana_slika
+                ? `
+                  <span class="badge bg-success">
+                    Slika je že povezana
+                  </span>
+
+                  <button
+                    class="btn btn-sm btn-outline-danger odstrani-povezavo"
+                    type="button"
+                    data-geslo="${esc(clue.geslo)}"
+                    data-opis="${esc(clue.opis)}"
+                  >
+                    Odstrani povezavo
+                  </button>
+                `
+                : `
+                  <span class="badge bg-secondary">
+                    Izberi sliko
+                  </span>
+                `
+            }
+          </div>
+
+        </div>
+
+        <div class="mb-3">${esc(clue.opis)}</div>
+
+<div class="mb-3">
+  <input
+    type="search"
+    class="form-control iskanje-slik"
+    placeholder="Išči slike po 2–3 ključnih besedah ..."
+    aria-label="Iskanje slik po ključnih besedah"
+  >
+  <div class="form-text">
+    Primer: muhammad ali (vse besede se morajo ujemati)
+  </div>
+</div>
+
+<div class="row g-3 kandidati-slik">
+  ${prikaziKandidate(clue)}
+</div>
+
+        <div class="mt-4 pt-3 border-top">
+
+          <div class="small mb-2">
+            Če imaš pravo sliko na računalniku:
+          </div>
+
+          <input
+            id="nova_slika_${index}"
+            class="form-control form-control-sm mb-2"
+            type="file"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          >
+
+          <button
+            class="btn btn-sm btn-success nalozi-novo-sliko"
+            type="button"
+            data-geslo="${esc(clue.geslo)}"
+            data-opis="${esc(clue.opis)}"
+            data-input-id="nova_slika_${index}"
+          >
+            Naloži in uporabi za ta opis
+          </button>
+
+        </div>
+
+      </div>
+    </div>
+  `).join("");
+
+  document.querySelectorAll(".iskanje-slik").forEach(input => {
+  input.addEventListener("input", () => {
+    const kartica = input.closest(".clue-card");
+
+    const besede = input.value
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    kartica.querySelectorAll(".kandidati-slik > .col-sm-6").forEach(element => {
+      const ime = element.querySelector("[title]")?.getAttribute("title") || "";
+
+      const normaliziranoIme = ime
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "");
+
+      element.style.display =
+        besede.every(beseda => normaliziranoIme.includes(beseda))
+          ? ""
+          : "none";
+    });
+  });
+});
+  document.querySelectorAll(".izberi-sliko").forEach(button => {
+    button.addEventListener("click", () => {
+      izberiSliko(
+        button.dataset.geslo,
+        button.dataset.opis,
+        button.dataset.filename,
+        button.dataset.source,
+        button.closest(".clue-card")
+      );
+    });
+  });
+
+
+  document.querySelectorAll(".skrij-kandidata").forEach(button => {
+    button.addEventListener("click", () => {
+      button.closest(".col-sm-6").remove();
+    });
+  });
+
+
+  document.querySelectorAll(".odstrani-povezavo").forEach(button => {
+    button.addEventListener("click", () => {
+      odstraniPovezavo(
+        button.dataset.geslo,
+        button.dataset.opis,
+        button.closest(".clue-card")
+      );
+    });
+  });
+
+
+  document.querySelectorAll(".nalozi-novo-sliko").forEach(button => {
+    button.addEventListener("click", () => {
+      naloziNovoSliko(
+        button.dataset.geslo,
+        button.dataset.opis,
+        button.dataset.inputId,
+        button.closest(".clue-card")
+      );
+    });
+  });
+}
+
+
+async function naloziKrizanko() {
+  const datum = document.getElementById("datum").value;
+  const status = document.getElementById("status");
+  const results = document.getElementById("rezultati");
+
+  if (!datum) {
+    alert("Izberi datum križanke.");
+    return;
+  }
+
+  status.textContent = "Berem križanko in iščem slike …";
+  results.innerHTML = "";
+
+  try {
+    const response = await fetch(
+      "/api/slike_za_krizanko",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({ date: datum })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok || !data.ok) {
+      throw new Error(
+        data.error || "Križanke ni bilo mogoče prebrati."
+      );
+    }
+
+    status.innerHTML = `
+      <span class="text-success">
+        Najdenih gesel: <strong>${data.clues.length}</strong>
+      </span>
+    `;
+
+    prikaziRezultate(data.clues);
+  }
+
+  catch (error) {
+    status.innerHTML = `
+      <span class="text-danger">
+        ${esc(error.message)}
+      </span>
+    `;
+  }
+}
+
+
+document.getElementById("datum").value = danes();
+
+document
+  .getElementById("datum")
+  .addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      naloziKrizanko();
+    }
+  });
+</script>
+
+{% endblock %}

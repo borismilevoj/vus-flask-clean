@@ -1,0 +1,55 @@
+#vusFloat {
+    position: fixed;
+    right: 12px;
+    bottom: 18px;
+    z-index: 2147483647;
+    display: grid;
+    gap: 7px;
+    padding: 8px;
+    background: #fff;
+    border: 1px solid #aaa;
+    border-radius: 12px;
+    box-shadow: 0 3px 16px #0003;
+    font: 14px Arial;
+    max-width: calc(100vw - 24px);
+    box-sizing: border-box
+}
+
+#vusGrip {
+    cursor: move;
+    touch-action: none;
+    text-align: center;
+    color: #555;
+    padding: 8px;
+    user-select: none
+}
+
+#vusFloat button {
+    border: 0;
+    border-radius: 8px;
+    padding: 12px;
+    color: white;
+    font: bold 13px Arial;
+    cursor: pointer
+}
+
+#vusStatus {
+    font-size: 11px;
+    max-width: 185px;
+    color: #555
+}
+
+
+/* VUSkandi - pisava opisov v mrezi */
+#CrosswordCompilerPuz .ClueCell {
+    font-family: Georgia, serif !important;
+}
+
+
+/* VUSkandi - odebeljen zunanji rob mreze */
+#CrosswordCompilerPuz [role="grid"] {
+    outline: 8px solid #000;
+    outline-offset: 0;
+    margin-top: 12px;
+    margin-bottom: 12px;
+}

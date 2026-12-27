@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<HTML lang="sl">
+<HEAD>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+    <meta NAME="Generator" CONTENT="Crossword Compiler (www.crossword-compiler.com)">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <style type="text/css">
+        BODY, .Clues, .GridClues {
+    font-size: 11pt;
+    font-family: Georgia, "Times New Roman", serif;
+}
+button, input, select, textarea {
+    font-family: Georgia, "Times New Roman", serif;
+}
+    </style>
+    <STYLE TYPE="text/css">
+        .PuzTitle {
+            font-size: 15pt;
+            color: #800000;
+            font-weight: bold;
+        }
+
+        .CopyTag {
+            font-size: 10pt;
+            color: #000000
+        }
+
+        .PuzContainer {
+            display: flex;
+            justify-content: center;
+        }
+    </STYLE>
+
+    <TITLE>VUSkandi</TITLE>
+
+
+</HEAD>
+
+<BODY TEXT="#000000" BGCOLOR="#ffffff">
+
+
+<div class="PuzContainer">
+
+    <script src="/static/js/vuskandi/jquery.min.js"></script>
+    <script src="/static/js/vuskandi/raphael.min.js"></script>
+    <script src="/static/js/vuskandi/crossword_compiler.js"></script>
+    <script src="{{ js_url }}"></script>
+    <script></script>
+    <script>
+        $(function(){ $("#CrosswordCompilerPuz").CrosswordCompiler(CrosswordPuzzleData,null,    {SUBMITMETHOD:"POST",PROGRESS :  "" } );});
+    </script>
+    <div id="CrosswordCompilerPuz"></div>
+
+</div>
+
+
+
+<link rel="stylesheet" href="/static/css/vuskandi.css">
+<div id="vusFloat" data-datum="{{ datum.isoformat() if datum else 'test' }}">
+    <div id="vusGrip" title="Povleci za premik">⠿ PREMIK GUMBOV</div>
+    <button id="vusDetail" style="background:#2563eb">PODROBNA RAZLAGA</button>
+    <button id="vusPattern" style="background:#15803d">IŠČI PO VZORCU</button>
+    <button id="vusHelp" type="button"
+            style="background:#475569"
+            onclick="window.open('{{ url_for('vuskandi_navodila') }}', '_blank', 'noopener')">
+        NAVODILA ZA REŠEVANJE
+    </button>
+    <div id="vusStatus" role="status">Izberi geslo</div>
+</div>
+<script src="/static/js/vuskandi/vuskandi_gumbi.js"></script>
+
+<script>
+(function () {
+
+    setInterval(function () {
+
+        const cc = document.getElementById(
+            "CrosswordCompilerPuz"
+        ).CrossWord;
+
+        if (!cc || !cc.Cells) return;
+
+        cc.Cells.forEach(stolpec => {
+            if (!stolpec) return;
+
+            stolpec.forEach(celica => {
+                if (!celica || !celica.data) return;
+
+                const crka = celica.data("ObjectLetter");
+                const podatki = celica.data("data");
+
+                if (!crka || !crka[0] ||
+                    !podatki || !podatki.solution) return;
+
+                const doc = crka[0].ownerDocument;
+
+                if (!doc.getElementById("vus-pisava")) {
+                    const stil = doc.createElement("style");
+                    stil.id = "vus-pisava";
+                    stil.textContent =
+                        ".vus-crka {" +
+                        "font-family:Georgia,serif !important;" +
+                        "font-size:27px !important;" +
+                        "font-weight:normal !important;" +
+                        "color:black !important;" +
+                        "}";
+                    doc.head.appendChild(stil);
+                }
+
+                crka[0].classList.add("vus-crka");
+
+                const vpis = crka.text().trim().toUpperCase();
+                const resitev = podatki.solution.toUpperCase();
+
+                if (vpis) {
+                    const barva = vpis === resitev
+                        ? "#d4edda" : "#f8d7da";
+
+                    celica.css("background-color", barva);
+                }
+            });
+        });
+
+        if (!cc.Words) return;
+
+        Object.values(cc.Words).forEach(w => {
+
+            if (!w || !w.solution || !w.Squares) return;
+
+            const besede = w.solution.trim().split(/\s+/);
+
+            if (besede.length < 2) return;
+
+            if (besede.join("").length !== w.Squares.length)
+                return;
+
+            let n = 0;
+
+            besede.slice(0, -1).forEach(beseda => {
+
+                n += beseda.length;
+
+                const [x,y] =
+                    w.Squares[n-1].split("-").map(Number);
+
+                const [nx,ny] =
+                    w.Squares[n].split("-").map(Number);
+
+                const polje = cc.Cells[x]?.[y]?.[0];
+
+                if (!polje) return;
+
+                const smer = nx > x ? "desno" :
+                             ny > y ? "spodaj" : "";
+
+                if (!smer) return;
+
+                if (polje.querySelector(".vus-locilo-" + smer))
+                    return;
+
+                const crta =
+                    polje.ownerDocument.createElement("div");
+
+                crta.className = "vus-locilo-" + smer;
+
+                crta.style.cssText =
+                    "position:absolute;" +
+                    "z-index:9999;" +
+                    "pointer-events:none;";
+
+                if (smer === "desno") {
+                    crta.style.cssText +=
+                        "right:2px;top:0;bottom:0;" +
+                        "border-right:2px dashed black;";
+                } else {
+                    crta.style.cssText +=
+                        "bottom:2px;left:0;right:0;" +
+                        "border-bottom:2px dashed black;";
+                }
+
+                polje.appendChild(crta);
+                polje.style.zIndex = "100";
+
+            });
+        });
+
+    }, 150);
+
+})();
+</script>
+
+</BODY>
+</HTML>

@@ -3,70 +3,569 @@
 
 {% block content %}
 <div class="container my-4" style="max-width:1000px">
+
   <h1 class="mb-3">Preveri sliko</h1>
-  <p class="text-muted">Najprej vpiši <strong>geslo</strong>. Iskanje pokaže vse njegove opise in preveri slike v novem ter starem VUS-u. Opis je neobvezen dodatni filter.</p>
-  <div class="card mb-4"><div class="card-body">
-    <div class="row g-3">
-      <div class="col-md-4"><label class="form-label" for="geslo">Geslo</label><input id="geslo" class="form-control" placeholder="npr. TRAORE"></div>
-      <div class="col-md-8"><label class="form-label" for="opis">Opis – dodatni filter</label><input id="opis" class="form-control" placeholder="npr. slikar 1936 ali pisatelj John"></div>
+
+  <p class="text-muted">
+    Slika se prvenstveno išče po <strong>geslu</strong>.
+    Polje <strong>Dodatno</strong> uporabi pri enakih geslih
+    (npr. ime, poklic, letnica, kraj ali pokrajina).
+    Sistem najprej preveri novi VUS, nato stari VUS in nazadnje
+    še stare slike, poimenovane po opisih.
+  </p>
+
+  <div class="card mb-4">
+    <div class="card-body">
+
+      <div class="row g-3">
+
+        <div class="col-md-5">
+          <label class="form-label" for="geslo">
+            Geslo
+          </label>
+
+          <input
+            id="geslo"
+            class="form-control"
+            placeholder="npr. LEWIS"
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="col-md-7">
+          <label class="form-label" for="dodatno">
+            Dodatno
+          </label>
+
+          <input
+            id="dodatno"
+            class="form-control"
+            placeholder="npr. slikar, John, 1936, pokrajina ..."
+            autocomplete="off"
+          >
+
+          <div class="form-text">
+            Neobvezno. Uporabi za razlikovanje enakih gesel.
+          </div>
+        </div>
+
+      </div>
+
+      <button
+        class="btn btn-primary mt-3"
+        type="button"
+        onclick="preveriSliko()"
+      >
+        Preveri
+      </button>
+
     </div>
-    <button class="btn btn-primary mt-3" type="button" onclick="preveriSliko()">Preveri</button>
-  </div></div>
+  </div>
+
 
   <div id="status" class="mb-3" aria-live="polite"></div>
+
   <div id="rezultati" class="row g-3"></div>
 
-  <div class="card mt-4" id="uploadCard" style="display:none"><div class="card-body">
-    <h5>Naloži manjkajočo sliko</h5>
-    <label class="form-label">Ime datoteke</label>
-    <div class="input-group mb-3"><input id="predlagano_ime" class="form-control"><button class="btn btn-outline-secondary" type="button" onclick="kopirajIme()">Kopiraj</button></div>
-    <form onsubmit="uploadSliko(event)"><input id="file_input" class="form-control mb-3" type="file" accept="image/*"><button class="btn btn-success">Naloži sliko</button></form>
-  </div></div>
+
+  <div
+    class="card mt-4"
+    id="uploadCard"
+    style="display:none"
+  >
+    <div class="card-body">
+
+      <h5>Naloži manjkajočo sliko</h5>
+
+      <p class="text-muted small">
+        Slika bo shranjena v novi VUS.
+        Končnica bo samodejno povzeta iz izbrane datoteke.
+      </p>
+
+      <label class="form-label">
+        Ime datoteke
+      </label>
+
+      <div class="input-group mb-3">
+
+        <input
+          id="predlagano_ime"
+          class="form-control"
+        >
+
+        <button
+          class="btn btn-outline-secondary"
+          type="button"
+          onclick="kopirajIme()"
+        >
+          Kopiraj
+        </button>
+
+      </div>
+
+      <form onsubmit="uploadSliko(event)">
+
+        <input
+          id="file_input"
+          class="form-control mb-3"
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+        >
+
+        <button class="btn btn-success">
+          Naloži sliko
+        </button>
+
+      </form>
+
+    </div>
+  </div>
+
 </div>
 
+
 <script>
-const esc = value => String(value || '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+
+const esc = value =>
+  String(value || '').replace(
+    /[&<>'"]/g,
+    c => ({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      "'":'&#39;',
+      '"':'&quot;'
+    }[c])
+  );
+
 
 function pripraviUpload(name) {
-  document.getElementById('predlagano_ime').value = name || '';
-  document.getElementById('uploadCard').style.display = 'block';
-  document.getElementById('uploadCard').scrollIntoView({behavior: 'smooth', block: 'center'});
+
+  document.getElementById('predlagano_ime').value =
+    name || '';
+
+  document.getElementById('uploadCard').style.display =
+    'block';
+
+  document.getElementById('uploadCard').scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  });
 }
+
+
+async function kopirajStaroSliko(filename) {
+
+  if (!filename) {
+    return;
+  }
+async function izberiSlikoZaOpis(
+  geslo,
+  opis,
+  filename,
+  source
+) {
+
+  if (!confirm(
+    `Uporabim to sliko za geslo ${geslo}?`
+  )) {
+    return;
+  }
+
+  const response = await fetch(
+    '/api/izberi_sliko_za_opis',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        geslo,
+        opis,
+        filename,
+        source
+      })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.ok) {
+    alert(
+      data.error ||
+      'Povezovanje slike ni uspelo.'
+    );
+    return;
+  }
+
+  alert(
+    'Slika je povezana s tem opisom križanke.'
+  );
+}
+  const response = await fetch(
+    '/api/kopiraj_staro_sliko',
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        filename
+      })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok || !data.ok) {
+
+    alert(
+      data.error ||
+      'Kopiranje slike ni uspelo.'
+    );
+
+    return;
+  }
+
+  alert(
+    data.status === 'already_exists'
+      ? 'Slika je že v novem VUS-u.'
+      : 'Slika je prekopirana v novi VUS.'
+  );
+
+  preveriSliko();
+}
+
 
 async function preveriSliko() {
-  const geslo = document.getElementById('geslo').value.trim();
-  const opis = document.getElementById('opis').value.trim();
-  if (!geslo && !opis) { alert('Vnesi geslo ali opis.'); return; }
-  const status = document.getElementById('status');
-  const results = document.getElementById('rezultati');
-  status.textContent = 'Iščem …'; results.innerHTML = '';
+
+  const geslo =
+    document.getElementById('geslo').value.trim();
+
+  const dodatno =
+    document.getElementById('dodatno').value.trim();
+
+  if (!geslo) {
+    alert('Vnesi geslo.');
+    return;
+  }
+
+  const status =
+    document.getElementById('status');
+
+  const results =
+    document.getElementById('rezultati');
+
+  status.textContent = 'Iščem …';
+
+  results.innerHTML = '';
+
+  document.getElementById('uploadCard').style.display =
+    'none';
+
+  document.getElementById('predlagano_ime').value =
+    '';
+
+  document.getElementById('file_input').value =
+    '';
+
   try {
-    const response = await fetch('/api/preveri_sliko', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({geslo, opis})});
+
+    const response = await fetch(
+      '/api/preveri_sliko',
+      {
+        method: 'POST',
+
+        headers: {
+          'Content-Type': 'application/json'
+        },
+
+        body: JSON.stringify({
+          geslo,
+          dodatno
+        })
+      }
+    );
+
     const data = await response.json();
-    if (!response.ok || !data.ok) throw new Error(data.error || 'Napaka pri iskanju.');
-    const matches = data.matches || [];
-    status.innerHTML = matches.length ? `Najdenih zapisov: <strong>${matches.length}</strong>.` : 'Za ta vnos ni zapisov.';
-    results.innerHTML = matches.map(item => `
-      <div class="col-md-6"><div class="card h-100"><div class="card-body">
-        <div class="fw-bold">${esc(item.geslo)}</div><div class="small mb-2">${esc(item.opis)}</div>
-        ${item.exists ? `<span class="badge bg-success">Slika obstaja: ${esc(item.source)}</span><div class="mt-2"><img class="img-fluid rounded border" style="max-height:220px" src="${encodeURI(item.preview_url)}?_=${Date.now()}" alt="Predogled"></div>` : '<span class="badge bg-danger">Slike ni</span>'}
-        <div class="mt-3"><button class="btn btn-sm btn-outline-primary" type="button" onclick='pripraviUpload(${JSON.stringify(item.suggested_filename || '')})'>Uporabi ime za sliko</button></div>
-      </div></div></div>`).join('');
-  } catch (error) { status.innerHTML = `<span class="text-danger">${esc(error.message)}</span>`; }
+
+    if (!response.ok || !data.ok) {
+
+      throw new Error(
+        data.error ||
+        'Napaka pri iskanju.'
+      );
+    }
+
+
+    const matches =
+      data.matches || [];
+
+
+    if (data.exists) {
+
+      status.innerHTML =
+        `<span class="text-success">
+          <strong>Slika je najdena.</strong>
+        </span>`;
+
+    } else {
+
+      status.innerHTML =
+        `<span class="text-danger">
+          <strong>Slike ni.</strong>
+        </span>
+        Predlagano novo ime:
+        <code>${esc(data.suggested_filename)}</code>`;
+    }
+
+
+    results.innerHTML =
+      matches.map(item => `
+
+        <div class="col-md-6">
+
+          <div class="card h-100">
+
+            <div class="card-body">
+
+              <div class="fw-bold">
+                ${esc(item.geslo)}
+              </div>
+
+              <div class="small mb-2">
+                ${esc(item.opis)}
+              </div>
+
+
+              ${
+                item.exists
+
+                ? `
+
+                  <span class="badge bg-success">
+                    Slika obstaja: ${esc(item.source)}
+                  </span>
+
+                  ${
+                    item.match_type
+
+                    ? `
+                      <span class="badge bg-secondary">
+                        ${esc(item.match_type)}
+                      </span>
+                    `
+
+                    : ''
+                  }
+
+
+                  <div class="mt-2">
+
+                    <img
+                      class="img-fluid rounded border"
+                      style="max-height:220px"
+                      src="${encodeURI(item.preview_url)}?_=${Date.now()}"
+                      alt="Predogled slike"
+                    >
+
+                  </div>
+<button
+  class="btn btn-sm btn-primary mt-2"
+  type="button"
+  onclick='izberiSlikoZaOpis(
+    ${JSON.stringify(item.geslo || "")},
+    ${JSON.stringify(item.opis || "")},
+    ${JSON.stringify(item.filename || "")},
+    ${JSON.stringify(item.source || "")}
+  )'
+>
+  Uporabi za ta opis križanke
+</button>
+
+                  ${
+                    item.source === 'stari VUS'
+
+                    ? `
+
+                      <button
+                        class="btn btn-sm btn-success mt-2"
+                        type="button"
+                        onclick='kopirajStaroSliko(
+                          ${JSON.stringify(item.filename || '')}
+                        )'
+                      >
+                        Kopiraj v novi VUS
+                      </button>
+
+                    `
+
+                    : ''
+                  }
+
+                `
+
+                : `
+
+                  <span class="badge bg-danger">
+                    Slike ni
+                  </span>
+
+                `
+              }
+
+
+              ${
+                !item.exists
+
+                ? `
+
+                  <div class="mt-3">
+
+                    <button
+                      class="btn btn-sm btn-outline-primary"
+                      type="button"
+                      onclick='pripraviUpload(
+                        ${JSON.stringify(
+                          item.suggested_filename || ''
+                        )}
+                      )'
+                    >
+                      Dodaj novo sliko
+                    </button>
+
+                  </div>
+
+                `
+
+                : ''
+              }
+
+            </div>
+
+          </div>
+
+        </div>
+
+      `).join('');
+
+  }
+
+  catch (error) {
+
+    status.innerHTML =
+      `<span class="text-danger">
+        ${esc(error.message)}
+      </span>`;
+  }
 }
+
 
 async function uploadSliko(event) {
+
   event.preventDefault();
-  const file = document.getElementById('file_input').files[0];
-  const filename = document.getElementById('predlagano_ime').value.trim();
-  if (!file || !filename) { alert('Izberi sliko in ime datoteke.'); return; }
-  const form = new FormData(); form.append('file', file); form.append('filename', filename);
-  const response = await fetch('/api/upload_sliko', {method:'POST', body:form});
-  const data = await response.json();
-  if (!response.ok || !data.ok) { alert(data.error || 'Nalaganje ni uspelo.'); return; }
-  alert('Slika je naložena.'); preveriSliko();
+
+  const file =
+    document.getElementById('file_input').files[0];
+
+  const filename =
+    document.getElementById('predlagano_ime').value.trim();
+
+
+  if (!file || !filename) {
+
+    alert(
+      'Izberi sliko in ime datoteke.'
+    );
+
+    return;
+  }
+
+
+  const form =
+    new FormData();
+
+  form.append(
+    'file',
+    file
+  );
+
+  form.append(
+    'filename',
+    filename
+  );
+
+
+  const response =
+    await fetch(
+      '/api/upload_sliko',
+      {
+        method: 'POST',
+        body: form
+      }
+    );
+
+
+  const data =
+    await response.json();
+
+
+  if (!response.ok || !data.ok) {
+
+    alert(
+      data.error ||
+      'Nalaganje ni uspelo.'
+    );
+
+    return;
+  }
+
+
+  alert(
+    `Slika je naložena kot ${data.filename}.`
+  );
+
+  preveriSliko();
 }
 
-function kopirajIme() { navigator.clipboard.writeText(document.getElementById('predlagano_ime').value); }
+
+function kopirajIme() {
+
+  navigator.clipboard.writeText(
+    document.getElementById(
+      'predlagano_ime'
+    ).value
+  );
+}
+
+
+/* ENTER v obeh poljih sproži preverjanje */
+
+document
+  .getElementById('geslo')
+  .addEventListener(
+    'keydown',
+    event => {
+
+      if (event.key === 'Enter') {
+        preveriSliko();
+      }
+    }
+  );
+
+
+document
+  .getElementById('dodatno')
+  .addEventListener(
+    'keydown',
+    event => {
+
+      if (event.key === 'Enter') {
+        preveriSliko();
+      }
+    }
+  );
+
 </script>
+
 {% endblock %}

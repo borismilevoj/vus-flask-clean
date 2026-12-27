@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 from datetime import datetime
 import shutil
 import unicodedata
@@ -18,7 +18,7 @@ NEW_IMAGES = NEW_ROOT / "static" / "Images"
 
 MAX_IMAGE_WORDS = 30
 IMAGE_MAP_FILE = NEW_ROOT / "data" / "image_map.json"
-
+CLUE_IMAGE_MAP_FILE = NEW_ROOT / "data" / "clue_image_map.json"
 
 def load_image_map():
     if not IMAGE_MAP_FILE.exists():
@@ -60,7 +60,81 @@ def make_slug(opis: str, dodatno: str = "", max_words: int = 30) -> str:
     s = re.sub(r"[^a-z0-9]+", "_", s)
     s = re.sub(r"_+", "_", s).strip("_")
     return s or "slika"
+def clue_image_key(geslo: str, opis: str) -> str:
+    def normaliziraj(vrednost: str) -> str:
+        besedilo = " ".join(str(vrednost or "").split())
+        besedilo = unicodedata.normalize("NFD", besedilo)
+        besedilo = "".join(
+            znak for znak in besedilo
+            if not unicodedata.combining(znak)
+        )
+        besedilo = besedilo.lower()
+        return re.sub(r"[^a-z0-9]+", "_", besedilo).strip("_")
 
+    geslo_kljuc = normaliziraj(geslo).replace("_", "")
+    return f"{geslo_kljuc}|{normaliziraj(opis)}"
+
+
+
+def find_image_after_death_year_update(geslo, opis, mapa_slik):
+    """
+    Poi??e staro povezavo, ?e je bila v opisu osebe
+    dopisana letnica smrti.
+
+    Ob dvoumnosti ne izbere nobene slike.
+    """
+    import re
+
+    novi_kljuc = clue_image_key(geslo, opis)
+
+    if novi_kljuc in mapa_slik:
+        return mapa_slik[novi_kljuc]
+
+    # Prepoznaj letnico smrti v zapisu (1945-2026).
+    vzorec = r"\((\d{4})\s*[-??]\s*(\d{4})\)"
+
+    ujemanja = list(re.finditer(vzorec, opis))
+
+    if len(ujemanja) != 1:
+        return None
+
+    ujemanje = ujemanja[0]
+    rojstvo = ujemanje.group(1)
+
+    # Prej?nji opis je imel samo letnico rojstva.
+    stari_opis = (
+        opis[:ujemanje.start()]
+        + "(" + rojstvo + "-)"
+        + opis[ujemanje.end():]
+    )
+
+    stari_kljuc = clue_image_key(geslo, stari_opis)
+
+    return mapa_slik.get(stari_kljuc)
+
+
+def load_clue_image_map():
+    if not CLUE_IMAGE_MAP_FILE.exists():
+        return {}
+
+    try:
+        with CLUE_IMAGE_MAP_FILE.open("r", encoding="utf-8") as datoteka:
+            return json.load(datoteka)
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def save_clue_image_map(mapa_slik):
+    CLUE_IMAGE_MAP_FILE.parent.mkdir(parents=True, exist_ok=True)
+
+    with CLUE_IMAGE_MAP_FILE.open("w", encoding="utf-8") as datoteka:
+        json.dump(
+            mapa_slik,
+            datoteka,
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+        )
 
 def candidate_image_names(opis: str, dodatno: str = ""):
     slugs = []
@@ -111,6 +185,59 @@ def find_candidates_by_answer(geslo: str):
                     found.append(p.name)
 
     return sorted(found)
+def je_enopomensko_geslo(geslo: str):
+    import sqlite3
+
+    db_path = Path(r"C:\Users\bormi\Documents\VUS\VUS.db")
+
+    if not geslo or not db_path.is_file():
+        return False
+
+    try:
+        with sqlite3.connect(
+            db_path.as_uri() + "?mode=ro", uri=True
+        ) as conn:
+            rezultat = conn.execute(
+                """
+                SELECT COUNT(DISTINCT opis)
+                FROM slovar
+                WHERE UPPER(TRIM(geslo)) = ?
+                """,
+                (geslo.strip().upper(),)
+            ).fetchone()
+
+        return rezultat[0] == 1
+
+    except sqlite3.Error:
+        return False
+def find_direct_image_for_answer(geslo: str):
+    """
+    Isce sliko po natancnem imenu gesla.
+    Uposteva presledke, podcrrtaje in velike crke.
+    """
+    def normaliziraj(vrednost):
+        return make_slug(vrednost, "", 100).replace("_", "").replace(" ", "").casefold()
+
+    base = normaliziraj(geslo)
+
+    if not base:
+        return None
+
+    for folder in (NEW_IMAGES, OLD_IMAGES):
+        if not folder.exists():
+            continue
+
+        for p in sorted(folder.iterdir()):
+            if not p.is_file():
+                continue
+
+            if p.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp"):
+                continue
+
+            if normaliziraj(p.stem) == base:
+                return p.name
+
+    return None
 def get_mapped_image(geslo: str):
     if not geslo:
         return None
@@ -155,11 +282,7 @@ def choose_and_save_image(geslo: str, candidates):
             if 1 <= idx <= len(candidates):
                 filename = candidates[idx - 1]
 
-                image_map = load_image_map()
-                image_map[geslo.strip().upper()] = filename
-                save_image_map(image_map)
-
-                print(f"SHRANJENO: {geslo} -> {filename}")
+                print(f"IZBRANO: {geslo} -> {filename}")
                 return filename
 
         print("Neveljavna izbira.")
@@ -217,7 +340,24 @@ def copy_file(src: Path, dst: Path):
     shutil.copy2(src, dst)
     print(f"OK kopirano: {dst}")
 
+def copy_for_current_clue(src: Path, opis: str, dodatno: str = "") -> str:
+        """
+        Isto sliko shrani še pod imenom trenutnega opisa križanke.
+        Tako jo križanka najde tudi po spremembi opisa.
+        """
+        ext = src.suffix.lower()
+        target_name = f"{make_slug(opis, dodatno, MAX_IMAGE_WORDS)}{ext}"
+        target = NEW_IMAGES / target_name
 
+        if src.resolve() == target.resolve():
+            return target_name
+
+        if target.exists():
+            print(f"OK povezava slike že obstaja: {target}")
+        else:
+            copy_file(src, target)
+
+        return target_name
 def transfer_crossword(date_str: str):
     d = datetime.strptime(date_str, "%Y-%m-%d").date()
     ym = d.strftime("%Y-%m")
@@ -246,37 +386,123 @@ def transfer_crossword(date_str: str):
     NEW_IMAGES.mkdir(parents=True, exist_ok=True)
 
     pairs = extract_texts_from_xml(xml_for_reading)
+    answer_counts = {}
+
+    for _, _, answer in pairs:
+        key = make_slug(answer, "", 10)
+        if key:
+            answer_counts[key] = answer_counts.get(key, 0) + 1
 
     copied = 0
     missing = []
     used_files = set()
+    clue_image_map = load_clue_image_map()
+    clue_map_changed = False
+
+    import json
+
+    removed_path = NEW_ROOT / "data" / "removed_clue_images.json"
+    removed_images = {}
+
+    if removed_path.is_file():
+        with removed_path.open("r", encoding="utf-8-sig") as f:
+            removed_images = json.load(f)
+
+        if not isinstance(removed_images, dict):
+            raise ValueError("Neveljavna evidenca odstranjenih slik.")
 
     for opis, dodatno, geslo in pairs:
         found = False
+        selected_filename = None
 
-        # 1. Najprej išči sliko po trenutnem opisu
-        for fname in candidate_image_names(opis, dodatno):
-            src = OLD_IMAGES / fname
+        key = clue_image_key(geslo, opis)
+        geslo_k, opis_k = key.split("|", 1)
+        enotni_kljuc = geslo_k.replace("_", "") + "|" + opis_k
 
-            if not src.exists():
-                src = NEW_IMAGES / fname
+        if key in removed_images or enotni_kljuc in removed_images:
+            print(f"NAMENSKO ODSTRANJENA SLIKA: {geslo}")
+            continue
 
-            if src.exists():
-                dst = NEW_IMAGES / fname
+        mapped = clue_image_map.get(enotni_kljuc) or clue_image_map.get(key)
+
+        if mapped and Path(mapped).name == mapped:
+            src = NEW_IMAGES / mapped
+
+            if not src.is_file():
+                src = OLD_IMAGES / mapped
+
+            if src.is_file():
+                dst = NEW_IMAGES / mapped
 
                 if src.resolve() != dst.resolve():
                     copy_file(src, dst)
-                else:
-                    print(f"OK že obstaja: {dst}")
 
-                used_files.add(fname)
+                used_files.add(mapped)
+                selected_filename = mapped
                 copied += 1
                 found = True
-                break
 
+                print(f"OK trajna povezava: {mapped}")
+
+        # 1. Najprej isci natancno po geslu
+        answer_key = make_slug(geslo, "", 10)
+
+        if (
+                not found
+                and geslo
+                and answer_counts.get(answer_key, 0) == 1
+                and je_enopomensko_geslo(geslo)
+        ):
+            mapped = find_direct_image_for_answer(geslo)
+
+            if mapped:
+                src = NEW_IMAGES / mapped
+
+                if not src.exists():
+                    src = OLD_IMAGES / mapped
+
+                if src.exists():
+                    dst = NEW_IMAGES / mapped
+
+                    if src.resolve() != dst.resolve():
+                        copy_file(src, dst)
+                    else:
+                        print(f"OK neposredna slika: {dst}")
+
+                    used_files.add(mapped)
+                    selected_filename = mapped
+                    copied += 1
+                    found = True
+
+        # 2. Ce slike po geslu ni, isci po opisu
+        if not found:
+            for fname in candidate_image_names(opis, dodatno):
+                src = NEW_IMAGES / fname
+
+                if not src.exists():
+                    src = OLD_IMAGES / fname
+
+                if src.exists():
+                    dst = NEW_IMAGES / fname
+
+                    if src.resolve() != dst.resolve():
+                        copy_file(src, dst)
+                    else:
+                        print(f"OK po opisu: {dst}")
+
+                    used_files.add(fname)
+                    selected_filename = fname
+                    copied += 1
+                    found = True
+                    break
         # 2. Če je po opisu ni, preveri trajno povezavo po geslu
         if not found:
-            mapped = get_mapped_image(geslo)
+            # Ne povezuj samo po geslu: ČOTAR ima več različnih pomenov.
+            mapped = clue_image_map.get(clue_image_key(geslo, opis))
+            if not mapped:
+                mapped = find_image_after_death_year_update(
+                    geslo, opis, clue_image_map
+                )
 
             if mapped:
                 src = NEW_IMAGES / mapped
@@ -293,6 +519,7 @@ def transfer_crossword(date_str: str):
                         print(f"OK po geslu že obstaja: {dst}")
 
                     used_files.add(mapped)
+                    selected_filename = mapped
                     copied += 1
                     found = True
 
@@ -305,6 +532,12 @@ def transfer_crossword(date_str: str):
             old_description_candidates = find_candidates_by_old_descriptions(geslo)
 
             for filename in old_description_candidates:
+                if filename not in candidates:
+                    candidates.append(filename)
+
+            # Poskusi še po pomembnih besedah trenutnega opisa.
+            # To pokrije primer, ko je bil opis v CC razširjen ali posodobljen.
+            for filename in find_candidates_by_description_words(opis):
                 if filename not in candidates:
                     candidates.append(filename)
 
@@ -332,31 +565,34 @@ def transfer_crossword(date_str: str):
                             print(f"OK izbrana slika že obstaja: {dst}")
 
                         used_files.add(mapped)
+                        selected_filename = mapped
                         copied += 1
                         found = True
 
-                if mapped:
-                    src = NEW_IMAGES / mapped
+        # Trajna povezava: geslo + točen opis -> ena obstoječa slika.
+        # Ne ustvarjamo kopij slik pod dolgimi imeni opisov.
+        if found and selected_filename:
+            key = clue_image_key(geslo, opis)
 
-                    if not src.exists():
-                        src = OLD_IMAGES / mapped
+            if clue_image_map.get(key) != selected_filename:
+                clue_image_map[key] = selected_filename
+                clue_map_changed = True
 
-                    if src.exists():
-                        dst = NEW_IMAGES / mapped
-
-                        if src.resolve() != dst.resolve():
-                            copy_file(src, dst)
-                        else:
-                            print(f"OK izbrana slika že obstaja: {dst}")
-
-                        used_files.add(mapped)
-                        copied += 1
-                        found = True
+            used_files.add(selected_filename)
 
         # 4. Če tudi po geslu ni ustrezne slike
         if not found:
             missing.append((geslo, opis))
 
+    if clue_map_changed:
+        save_clue_image_map(clue_image_map)
+        print(f"Shranjene povezave slik: {len(clue_image_map)}")
+    seznam = NEW_ROOT / f"slike_{date_str}.txt"
+    seznam.write_text(
+        "\n".join(sorted(used_files)),
+        encoding="utf-8"
+    )
+    print(f"Seznam uporabljenih slik: {seznam}")
     MAX_MISSING = 40
 
     print()
@@ -503,7 +739,8 @@ def find_candidates_by_description_words(opis: str):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         print("Uporaba:")
-        print("python prenesi_krizanko.py 2026-06-04")
+        print("python prenesi_krizanko_pred_popravkom.py 2026-06-04")
         sys.exit(1)
 
     transfer_crossword(sys.argv[1])
+

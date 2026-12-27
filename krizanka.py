@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 import xml.etree.ElementTree as ET
 import json
 import re
@@ -37,7 +37,22 @@ def _nalozi_mapo_slik():
 
 def _slika_za_namig(mapa_slik, geslo, opis):
     kljuc = _kljuc_slike(geslo, opis)
-    ime = mapa_slik.get(kljuc, "")
+
+    pot = CLUE_IMAGE_MAP_FILE.parent / "removed_clue_images.json"
+
+    if pot.is_file():
+        with pot.open("r", encoding="utf-8-sig") as f:
+            odstranjene = json.load(f)
+
+        geslo_k, opis_k = kljuc.split("|", 1)
+        enotni_kljuc = geslo_k.replace("_", "") + "|" + opis_k
+
+        if kljuc in odstranjene or enotni_kljuc in odstranjene:
+            return "__ODSTRANJENA__"
+
+    geslo_k, opis_k = kljuc.split("|", 1)
+    enotni_kljuc = geslo_k.replace("_", "") + "|" + opis_k
+    ime = mapa_slik.get(enotni_kljuc) or mapa_slik.get(kljuc, "")
 
     if not ime:
         geslo_kljuc, opis_kljuc = kljuc.split("|", 1)
@@ -278,3 +293,5 @@ def pridobi_podatke_iz_xml(xml_path):
         "numbers_xy": num_map,
         "vecbesedna_locila": pridobi_vecbesedna_locila(xml_path),
     }
+
+
